@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="da"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Digitalt Galleri – prototype</title>
+<style>
+:root{color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html,body{height:100%;margin:0;background:#111;font-family:system-ui,sans-serif;color:#f3efe8;overflow:hidden}
+canvas{display:block;touch-action:none}
+#hud{position:fixed;top:calc(10px + env(safe-area-inset-top,0px));left:12px;right:12px;display:flex;justify-content:space-between;gap:10px;pointer-events:none;font-size:12.5px}
+#hud>div{background:rgba(20,20,20,.75);padding:8px 12px;border-radius:10px}
+#tip{position:fixed;display:none;background:rgba(20,20,20,.92);border:1px solid #c9a96a;border-radius:8px;padding:8px 11px;font-size:13px;line-height:1.5;pointer-events:none;z-index:5}
+#tip b{color:#c9a96a}
+#cross{position:fixed;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:#fff;opacity:.8;display:none;pointer-events:none}
+#panel{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);width:min(92vw,380px);background:#1b1b1b;border:1px solid #c9a96a;border-radius:14px;padding:14px 16px;display:none;z-index:6}
+#panel h2{margin:0 0 4px;font-size:18px}#panel p{margin:2px 0;font-size:14px;color:#d8d2c6}
+#panel .row{display:flex;gap:8px;margin-top:10px}
+button{font:inherit;border:0;border-radius:8px;padding:9px 14px;cursor:pointer}
+.buy{background:#c9a96a;color:#1b1b1b;font-weight:600;flex:1}.close{background:#333;color:#eee}
+#pad{position:fixed;right:14px;bottom:calc(14px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:8px;z-index:4}
+#pad button{width:54px;height:54px;border-radius:50%;background:rgba(255,255,255,.18);color:#fff;font-size:20px;touch-action:none}
+#flip{position:fixed;left:12px;bottom:calc(14px + env(safe-area-inset-bottom,0px));background:rgba(255,255,255,.15);color:#ddd;font-size:12px;z-index:4}
+#toast{position:fixed;top:64px;left:50%;transform:translateX(-50%);background:#c9a96a;color:#1b1b1b;padding:8px 14px;border-radius:8px;display:none;z-index:7;font-size:14px}
+</style></head>
+<body>
+<div id="hud"><div id="help">Klik i rummet for at dreje hovedet med musen (Esc slipper) · to fingre på musepladen: træk tilbage for at gå frem · WASD virker også</div><div id="cart">Kurv: 0</div></div>
+<div id="cross"></div><div id="tip"></div><div id="toast"></div>
+<div id="panel"><h2 id="pt"></h2><p id="pa"></p><p id="py"></p><p id="pp"></p>
+<div class="row"><button class="buy" id="buy">Læg i kurv</button><button class="close" id="cl">Luk</button></div></div>
+<div id="pad"><button id="fw">▲</button><button id="bw">▼</button></div>
+<button id="flip">Vend scroll-retning</button>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const T=["Morgendis","Rød Cirkel","Bølger","Nordlys","Bygninger","Solnedgang","Striber","Haven","Tidevand","Mosaik","Horisont","Skygger","Tåge","Kyst"],
+A=["Ida Holm","Mads Berg","Sofie Lund","Jonas Vik","Clara Dahl"],works=[];
+for(let i=0;i<28;i++)works.push([T[i%14]+(i>=14?" II":""),A[i%5],2016+(i*5)%9,Math.round((2500+(i*1373)%6000)/100)*100]);
+["Fold","Knude","Tårn","Dråbe","Spiral","Prisme"].forEach((n,j)=>works.push([n+" (skulptur)",A[(j+2)%5],2018+j,12000+j*2500]));
+let seed=7;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+const pal=[["#1d3557","#e63946","#f1faee","#a8dadc"],["#264653","#e9c46a","#f4a261","#e76f51"],["#2b2d42","#8d99ae","#edf2f4","#ef233c"],["#003049","#d62828","#f77f00","#fcbf49"],["#3d405b","#e07a5f","#f4f1de","#81b29a"]];
+function paint(i){const c=document.createElement('canvas');c.width=400;c.height=500;const x=c.getContext('2d'),p=pal[i%5],t=(i*3)%5;
+  const g=x.createLinearGradient(0,0,0,500);g.addColorStop(0,p[(i>>2)%2?3:0]);g.addColorStop(1,p[(i>>2)%2?0:3]);x.fillStyle=g;x.fillRect(0,0,400,500);
+  for(let k=0;k<(t==2?14:9);k++){x.fillStyle=p[1+k%3];x.globalAlpha=.75;x.beginPath();
+    if(t<2)x.arc(rnd()*400,rnd()*500,30+rnd()*90,0,7);
+    else if(t==2){x.moveTo(0,40*k+30);for(let a=0;a<=400;a+=20)x.lineTo(a,40*k+30+Math.sin(a/30+k)*18);x.lineTo(400,40*k+60);x.lineTo(0,40*k+60)}
+    else if(t==3)x.rect(rnd()*340,rnd()*400,30+rnd()*70,60+rnd()*200);
+    else{x.moveTo(rnd()*400,rnd()*500);x.lineTo(rnd()*400,rnd()*500);x.lineTo(rnd()*400,rnd()*500)}
+    x.fill()}
+  x.globalAlpha=1;return new THREE.CanvasTexture(c)}
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x1a1a1a);
+const cam=new THREE.PerspectiveCamera(70,innerWidth/innerHeight,.1,100);
+const ren=new THREE.WebGLRenderer({antialias:true});ren.setPixelRatio(Math.min(devicePixelRatio,2));ren.setSize(innerWidth,innerHeight);document.body.appendChild(ren.domElement);
+const mat=(c,r=1,m=0)=>new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:m});
+const plane=(m,w,h,x,y,z,ry=0,rx=0)=>{const o=new THREE.Mesh(new THREE.PlaneGeometry(w,h),m);o.position.set(x,y,z);o.rotation.set(rx,ry,0);scene.add(o);return o};
+const box=(m,w,h,d,x,y,z)=>{const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);scene.add(o);return o};
+const RC=[-12,0,12],tint=[0xeae5db,0xe2e8ea,0xece3e3],white=mat(0xf4f1ea);
+plane(mat(0x8a6a4a,.55),36,10,0,0,0,0,-Math.PI/2);plane(mat(0xf5f2ec),36,10,0,4,0,0,Math.PI/2);
+RC.forEach((cx,r)=>{const w=mat(tint[r]);plane(w,12,4,cx,2,-5);plane(w,12,4,cx,2,5,Math.PI);
+  box(new THREE.MeshBasicMaterial({color:0xfffaf0}),5,.05,.4,cx,3.97,0);
+  [-3,3].forEach(o=>{const l=new THREE.PointLight(0xfff1d6,.6,14);l.position.set(cx+o,3.5,0);scene.add(l)})});
+plane(mat(tint[0]),10,4,-18,2,0,Math.PI/2);plane(mat(tint[2]),10,4,18,2,0,-Math.PI/2);
+[-6,6].forEach(px=>[3.25,-3.25].forEach(z=>box(white,.3,4,3.5,px,2,z)));
+scene.add(new THREE.AmbientLight(0xffffff,.5));
+const frameM=mat(0x2a2018),hit=[];let ai=0;
+function art(x,z,ry,s=1){const i=ai++,g=new THREE.Group();
+  g.add(new THREE.Mesh(new THREE.BoxGeometry(2.1*s,2.5*s,.08),frameM));
+  const a=new THREE.Mesh(new THREE.PlaneGeometry(1.9*s,2.3*s),new THREE.MeshBasicMaterial({map:paint(i)}));a.position.z=.045;a.userData.i=i;g.add(a);hit.push(a);
+  g.position.set(x,s>1?2:1.9,z);g.rotation.y=ry;scene.add(g)}
+RC.forEach(cx=>[-3.5,0,3.5].forEach(o=>{art(cx+o,-4.95,0);art(cx+o,4.95,Math.PI)}));
+[-6,6].forEach(px=>[-3.3,3.3].forEach(z=>{art(px+.16,z,Math.PI/2);art(px-.16,z,-Math.PI/2)}));
+art(-17.95,0,Math.PI/2,1.5);art(17.95,0,-Math.PI/2,1.5);
+const ped=[],spin=[],gold=mat(0xc9a96a,.35,.3),geos=[()=>new THREE.SphereGeometry(.4,32,24),()=>new THREE.TorusKnotGeometry(.28,.09,80,12),()=>new THREE.CylinderGeometry(.12,.3,.9,6),()=>new THREE.ConeGeometry(.3,.8,24),()=>new THREE.IcosahedronGeometry(.38),()=>new THREE.TorusGeometry(.3,.1,16,40)];
+let si=28;RC.forEach(cx=>[[cx-2,2.2],[cx+2,-2.2]].forEach(p=>{const i=si++,k=i-28;
+  const pd=box(white,.8,1.1,.8,p[0],.55,p[1]);pd.userData.i=i;
+  const o=new THREE.Mesh(geos[k](),k%2?mat(0x7a9cc6,.4,.3):gold);o.position.set(p[0],1.1+(k==2?.45:.42),p[1]);o.userData.i=i;scene.add(o);
+  hit.push(pd,o);spin.push(o);ped.push(p)}));
+let yaw=-Math.PI/2,pitch=0,push=0,dir=1;cam.position.set(-14,1.6,0);
+const keys={},tip=document.getElementById('tip'),panel=document.getElementById('panel'),cv=ren.domElement,cross=document.getElementById('cross');
+addEventListener('keydown',e=>keys[e.code]=1);addEventListener('keyup',e=>keys[e.code]=0);
+const btn={};['fw','bw'].forEach(id=>{const b=document.getElementById(id);b.onpointerdown=e=>{e.stopPropagation();btn[id]=1};['pointerup','pointerleave','pointercancel'].forEach(ev=>b.addEventListener(ev,()=>btn[id]=0))});
+document.getElementById('flip').onclick=()=>{dir*=-1};
+addEventListener('wheel',e=>{e.preventDefault();push+=-e.deltaY*(e.ctrlKey?.05:.012)*dir},{passive:false});
+const ray=new THREE.Raycaster(),m2=new THREE.Vector2(),locked=()=>document.pointerLockElement===cv;
+function pick(x,y){m2.set(x/innerWidth*2-1,-(y/innerHeight)*2+1);ray.setFromCamera(m2,cam);const h=ray.intersectObjects(hit)[0];return h&&h.distance<8?h.object.userData.i:-1}
+const fmt=n=>n.toLocaleString('da-DK')+' kr.';let hov=-2;
+function setTip(i,x,y){if(i<0){tip.style.display='none';hov=-1;return}const w=works[i];
+  if(hov!==i)tip.innerHTML=`<b>${w[0]}</b><br>Kunstner: ${w[1]}<br>Årgang: ${w[2]}<br>Pris: ${fmt(w[3])}`;hov=i;
+  tip.style.display='block';tip.style.left=Math.min(x+16,innerWidth-200)+'px';tip.style.top=Math.min(y+16,innerHeight-100)+'px'}
+let drag=null;
+cv.addEventListener('pointerdown',e=>{if(locked())return;drag={x:e.clientX,y:e.clientY,moved:0};cv.setPointerCapture(e.pointerId);setTip(-1)});
+cv.addEventListener('pointermove',e=>{
+  if(locked()){yaw+=e.movementX*.0022;pitch=Math.max(-1.2,Math.min(1.2,pitch+e.movementY*.0022));return}
+  if(drag){const dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag.moved+=Math.abs(dx)+Math.abs(dy);yaw+=dx*.005;pitch=Math.max(-1,Math.min(1,pitch+dy*.005));drag.x=e.clientX;drag.y=e.clientY;return}
+  if(e.pointerType==='mouse'){const i=pick(e.clientX,e.clientY);cv.style.cursor=i<0?'default':'pointer';setTip(i,e.clientX,e.clientY)}});
+cv.addEventListener('pointerup',e=>{
+  if(locked()){const i=pick(innerWidth/2,innerHeight/2);if(i>=0)show(i);return}
+  const tap=drag&&drag.moved<8;drag=null;if(!tap)return;
+  const i=pick(e.clientX,e.clientY);if(i>=0)show(i);else if(e.pointerType==='mouse')cv.requestPointerLock()});
+document.addEventListener('pointerlockchange',()=>{cross.style.display=locked()?'block':'none';if(!locked())setTip(-1)});
+function show(i){if(locked())document.exitPointerLock();setTip(-1);const w=works[i];pt.textContent=w[0];pa.textContent='Kunstner: '+w[1];py.textContent='Årgang: '+w[2];pp.textContent='Pris: '+fmt(w[3]);panel.style.display='block'}
+document.getElementById('cl').onclick=()=>panel.style.display='none';
+document.getElementById('buy').onclick=()=>{cart++;document.getElementById('cart').textContent='Kurv: '+cart;panel.style.display='none';
+  const t=document.getElementById('toast');t.textContent='Lagt i kurv (prototype – ingen rigtig betaling)';t.style.display='block';setTimeout(()=>t.style.display='none',2200)};
+let cart=0;
+addEventListener('resize',()=>{cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();ren.setSize(innerWidth,innerHeight)});
+const cl=(v,a,b)=>Math.max(a,Math.min(b,v));let last=performance.now(),fr=0;
+(function loop(now){requestAnimationFrame(loop);const dt=Math.min((now-last)/1000,.05);last=now;
+  const f=(keys.KeyW||keys.ArrowUp||btn.fw?1:0)-(keys.KeyS||keys.ArrowDown||btn.bw?1:0),s=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0);
+  const step=push*Math.min(1,dt*10);push-=step;const fwd=f*3*dt+step,sd=s*3*dt,ox=cam.position.x;
+  let x=ox+(-Math.sin(yaw)*fwd+Math.cos(yaw)*sd),z=cam.position.z+(-Math.cos(yaw)*fwd-Math.sin(yaw)*sd);
+  x=cl(x,-17.6,17.6);z=cl(z,-4.4,4.4);
+  [-6,6].forEach(px=>{if(Math.abs(x-px)<.4&&Math.abs(z)>1.2)x=px+(ox<px?-.4:.4)});
+  ped.forEach(p=>{const dx=x-p[0],dz=z-p[1],d=Math.hypot(dx,dz)||.01;if(d<.8){x=p[0]+dx/d*.8;z=p[1]+dz/d*.8}});
+  cam.position.x=x;cam.position.z=z;cam.rotation.set(pitch,yaw,0,'YXZ');
+  spin.forEach(o=>o.rotation.y+=dt*.5);
+  if(locked()&&++fr%4==0)setTip(pick(innerWidth/2,innerHeight/2),innerWidth/2,innerHeight/2);
+  ren.render(scene,cam)})(last);
+</script></body></html>
