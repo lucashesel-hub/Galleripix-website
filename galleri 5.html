@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="da"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Digitalt Galleri – prototype</title>
+<style>
+:root{color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html,body{height:100%;margin:0;background:#111;font-family:system-ui,sans-serif;color:#f3efe8;overflow:hidden}
+canvas{display:block;touch-action:none}
+#hud{position:fixed;top:calc(10px + env(safe-area-inset-top,0px));left:12px;right:12px;display:flex;justify-content:space-between;gap:10px;pointer-events:none;font-size:12.5px}
+#hud>div{background:rgba(20,20,20,.75);padding:8px 12px;border-radius:10px}
+#tip{position:fixed;display:none;background:rgba(20,20,20,.92);border:1px solid #c9a96a;border-radius:8px;padding:8px 11px;font-size:13px;line-height:1.5;pointer-events:none;z-index:5}
+#tip b{color:#c9a96a}
+#cross{position:fixed;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:#fff;opacity:.8;display:none;pointer-events:none}
+#panel{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);width:min(92vw,380px);background:#1b1b1b;border:1px solid #c9a96a;border-radius:14px;padding:14px 16px;display:none;z-index:6}
+#panel h2{margin:0 0 4px;font-size:18px}#panel p{margin:2px 0;font-size:14px;color:#d8d2c6}
+#panel .row{display:flex;gap:8px;margin-top:10px}
+button{font:inherit;border:0;border-radius:8px;padding:9px 14px;cursor:pointer}
+.buy{background:#c9a96a;color:#1b1b1b;font-weight:600;flex:1}.close{background:#333;color:#eee}
+#pad{position:fixed;right:14px;bottom:calc(14px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:8px;z-index:4}
+#pad button{width:54px;height:54px;border-radius:50%;background:rgba(255,255,255,.18);color:#fff;font-size:20px;touch-action:none}
+#flip{position:fixed;left:12px;bottom:calc(14px + env(safe-area-inset-bottom,0px));background:rgba(255,255,255,.15);color:#ddd;font-size:12px;z-index:4}
+#toast{position:fixed;top:64px;left:50%;transform:translateX(-50%);background:#c9a96a;color:#1b1b1b;padding:8px 14px;border-radius:8px;display:none;z-index:7;font-size:14px}
+#hud #cart{pointer-events:auto;cursor:pointer;border:1px solid #c9a96a}
+#ov{position:fixed;inset:0;background:radial-gradient(ellipse at top,#1d1d20,#0f0f11 70%);overflow:auto;z-index:20;display:none;padding:calc(18px + env(safe-area-inset-top,0px)) 16px calc(30px + env(safe-area-inset-bottom,0px))}
+#ov.on{display:block}
+.wrap{max-width:980px;margin:0 auto}
+.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:22px;gap:10px}
+.logo{font-family:Georgia,serif;letter-spacing:.18em;text-transform:uppercase;color:#c9a96a;font-size:14px}
+.back{background:transparent;color:#d8d2c6;border:1px solid #444;font-size:13px}
+#ov h1{font-family:Georgia,serif;font-weight:400;font-size:30px;margin:0 0 18px}
+#ov h3{font-family:Georgia,serif;font-weight:400;color:#c9a96a;font-size:18px;margin:22px 0 10px}
+.grid{display:grid;grid-template-columns:1.4fr 1fr;gap:24px;align-items:start}
+@media(max-width:760px){.grid{grid-template-columns:1fr}}
+.card{background:#1b1b1d;border:1px solid #2e2e31;border-radius:14px;padding:20px}
+.f{display:grid;grid-template-columns:1fr 1fr;gap:10px}.f .w{grid-column:1/-1}
+#ov label{display:block;font-size:12px;color:#a9a397;margin-bottom:4px}
+#ov input,#ov select{width:100%;box-sizing:border-box;background:#121214;border:1px solid #3a3a3e;border-radius:8px;padding:11px 12px;color:#f3efe8;font:inherit;font-size:15px}
+#ov input:focus,#ov select:focus{outline:none;border-color:#c9a96a}
+.tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:12px}
+.tab{padding:11px 4px;border:1px solid #3a3a3e;border-radius:8px;background:#121214;color:#d8d2c6;cursor:pointer;text-align:center;font-size:13px}
+.tab.on{border-color:#c9a96a;color:#c9a96a;background:#1f1b14}
+.it{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid #2a2a2d}
+.it img,.ph{width:46px;height:58px;object-fit:cover;border-radius:4px;background:#2a2a2d;display:grid;place-items:center;color:#c9a96a;flex:none}
+.in{flex:1;display:flex;flex-direction:column;font-size:14px}.in span{color:#a9a397;font-size:12px}
+.pr{font-size:14px}.rm{background:transparent;color:#888;padding:4px 8px}
+.tot{display:flex;justify-content:space-between;font-size:18px;padding-top:14px}
+.mut{color:#a9a397;font-size:14px}
+.ship{border-left:2px solid #c9a96a;padding:6px 0 6px 14px;margin-top:20px;font-size:13.5px;line-height:1.65;color:#d8d2c6}
+.ship b{display:block;font-family:Georgia,serif;color:#c9a96a;font-size:16px;font-weight:400;margin-bottom:4px}
+.demo{background:#2a2113;border:1px solid #5a4620;color:#e8cf9a;font-size:12.5px;padding:8px 10px;border-radius:8px;margin-bottom:12px}
+.pay{width:100%;padding:14px;margin-top:16px;font-size:16px}
+.buy:disabled{opacity:.5;cursor:default}
+</style></head>
+<body>
+<div id="hud"><div id="help">Klik i rummet for at dreje hovedet med musen (Esc slipper) · to fingre på musepladen: træk tilbage for at gå frem · WASD virker også</div><div id="cart">Kurv: 0</div></div>
+<div id="cross"></div><div id="tip"></div><div id="toast"></div>
+<div id="panel"><h2 id="pt"></h2><p id="pa"></p><p id="py"></p><p id="pp"></p>
+<div class="row"><button class="buy" id="buy">Læg i kurv</button><button class="close" id="cl">Luk</button></div></div>
+<div id="pad"><button id="fw">▲</button><button id="bw">▼</button></div>
+<button id="flip">Vend scroll-retning</button>
+<div id="ov"><div class="wrap">
+<div class="top"><div class="logo">Digitalt Galleri</div><button class="back" id="ovClose" type="button">← Tilbage til galleriet</button></div>
+
+<div id="cartV"><h1>Din kurv</h1>
+<div class="card"><div id="cartList"></div><div class="tot"><span>I alt</span><b id="cartTot"></b></div>
+<button class="buy pay" id="toCo" type="button">Gå til betaling</button></div></div>
+
+<div id="coV" style="display:none"><h1>Betaling</h1>
+<form id="coForm" class="grid">
+<div class="card">
+<h3 style="margin-top:0">Leveringsoplysninger</h3>
+<div class="f">
+<div><label>Fornavn</label><input required autocomplete="given-name"></div>
+<div><label>Efternavn</label><input required autocomplete="family-name"></div>
+<div class="w"><label>E-mail</label><input id="em" type="email" required autocomplete="email"></div>
+<div class="w"><label>Telefon</label><input type="tel" required autocomplete="tel"></div>
+<div class="w"><label>Adresse</label><input required autocomplete="street-address"></div>
+<div><label>Postnummer</label><input required inputmode="numeric" autocomplete="postal-code"></div>
+<div><label>By</label><input required autocomplete="address-level2"></div>
+<div class="w"><label>Land</label><select><option>Danmark</option><option>Sverige</option><option>Norge</option><option>Tyskland</option></select></div>
+</div>
+<div class="ship"><b>Sikker og forsvarlig forsendelse</b>Hvert kunstværk håndteres med den største omhu fra vores lager til din dør. Værket indpakkes i syrefrit papir og beskyttes af hjørnebeskyttere og kraftig, stødabsorberende emballage i en tilpasset kasse. Forsendelsen er forsikret under hele transporten, og du modtager et sporingsnummer, så du kan følge pakken hele vejen. Opdager du skader ved modtagelsen, så kontakt os straks, så finder vi en løsning.</div>
+<h3>Betalingsmetode</h3>
+<div class="tabs"><div class="tab on" data-m="card">Kort</div><div class="tab" data-m="mp">MobilePay</div><div class="tab" data-m="pp">PayPal</div><div class="tab" data-m="ap">Apple Pay</div></div>
+<div class="demo">Prototype: Der gennemføres ingen rigtige betalinger. Indtast ikke dine rigtige kortoplysninger.</div>
+<div id="mCard"><div class="f">
+<div class="w"><label>Kortnummer</label><input id="cn" class="cd" required inputmode="numeric" autocomplete="cc-number" placeholder="1234 5678 9012 3456" pattern="[0-9 ]{13,23}"></div>
+<div class="w"><label>Navn på kort</label><input class="cd" required autocomplete="cc-name"></div>
+<div><label>Udløb (MM/ÅÅ)</label><input id="ce" class="cd" required inputmode="numeric" autocomplete="cc-exp" placeholder="MM/ÅÅ" pattern="[0-9]{2}/[0-9]{2}"></div>
+<div><label>CVC</label><input id="cc" class="cd" required inputmode="numeric" autocomplete="cc-csc" placeholder="123" pattern="[0-9]{3,4}"></div>
+</div></div>
+<p id="mOther" class="mut" style="display:none"></p>
+<label style="display:flex;gap:8px;align-items:flex-start;margin-top:16px"><input type="checkbox" required style="width:auto;margin-top:3px"><span>Jeg accepterer handelsbetingelserne</span></label>
+</div>
+<div class="card"><h3 style="margin-top:0">Din ordre</h3><div id="sumList"></div>
+<div class="tot" style="font-size:14px"><span class="mut">Forsendelse</span><span>Inkluderet</span></div>
+<div class="tot"><span>Total</span><b id="sumTot"></b></div>
+<button class="buy pay" id="payBtn" type="submit">Betal</button></div>
+</form></div>
+
+<div id="okV" style="display:none;text-align:center;padding-top:30px"><div style="font-size:48px;color:#c9a96a">✓</div><h1>Tak for din bestilling</h1><p class="mut" id="okTxt"></p>
+<button class="buy pay" id="okBack" type="button" style="max-width:320px;display:block;margin:20px auto">Tilbage til galleriet</button></div>
+</div></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+// ===== REDIGER HER: tilføj dine værker i listen. Tom liste = demo-værker. =====
+// type er 'maleri' (hænger på væggen) eller 'skulptur' (står på piedestal). billede = sti til billedfil, fx 'kunst/morgendis.jpg'
+const GALLERI=[
+  // {titel:'Kold nat', kunstner:'Lucas Hesel', aar:2026, pris:5600, billede:'kunst/koldnat.jpg', type:'maleri'},
+  // {titel:'Knude', kunstner:'Mads Berg', aar:2022, pris:12500, billede:'kunst/knude.jpg', type:'skulptur'},
+];
+// ===== SLUT =====
+const T=["Morgendis","Rød Cirkel","Bølger","Nordlys","Bygninger","Solnedgang","Striber","Haven","Tidevand","Mosaik","Horisont","Skygger","Tåge","Kyst"],A=["Ida Holm","Mads Berg","Sofie Lund","Jonas Vik","Clara Dahl"],DEMO=[];
+for(let i=0;i<28;i++)DEMO.push({titel:T[i%14]+(i>=14?" II":""),kunstner:A[i%5],aar:2016+(i*5)%9,pris:Math.round((2500+(i*1373)%6000)/100)*100});
+["Fold","Knude","Tårn","Dråbe","Spiral","Prisme"].forEach((n,j)=>DEMO.push({titel:n+" (skulptur)",kunstner:A[(j+2)%5],aar:2018+j,pris:12000+j*2500,type:'skulptur'}));
+const L=(GALLERI.length?GALLERI:DEMO).map(g=>({sk:g.type==='skulptur',img:g.billede||'',thumb:g.billede||'',t:g.titel||'Uden titel',a:g.kunstner||'',y:g.aar||'',p:+g.pris||0})),arts=[],sculs=[];
+L.forEach((w,i)=>(w.sk?sculs:arts).push(i));
+const works=L.map(w=>[w.t,w.a,w.y,w.p]),N=Math.max(1,Math.ceil((arts.length+2)/10),Math.ceil(sculs.length/2)),HL=6*N,RC=Array.from({length:N},(_,k)=>(k-(N-1)/2)*12);
+let seed=7;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+const pal=[["#1d3557","#e63946","#f1faee","#a8dadc"],["#264653","#e9c46a","#f4a261","#e76f51"],["#2b2d42","#8d99ae","#edf2f4","#ef233c"],["#003049","#d62828","#f77f00","#fcbf49"],["#3d405b","#e07a5f","#f4f1de","#81b29a"]];
+function paint(i){const c=document.createElement('canvas');c.width=400;c.height=500;const x=c.getContext('2d'),p=pal[i%5],t=(i*3)%5;
+  const g=x.createLinearGradient(0,0,0,500);g.addColorStop(0,p[(i>>2)%2?3:0]);g.addColorStop(1,p[(i>>2)%2?0:3]);x.fillStyle=g;x.fillRect(0,0,400,500);
+  for(let k=0;k<(t==2?14:9);k++){x.fillStyle=p[1+k%3];x.globalAlpha=.75;x.beginPath();
+    if(t<2)x.arc(rnd()*400,rnd()*500,30+rnd()*90,0,7);
+    else if(t==2){x.moveTo(0,40*k+30);for(let a=0;a<=400;a+=20)x.lineTo(a,40*k+30+Math.sin(a/30+k)*18);x.lineTo(400,40*k+60);x.lineTo(0,40*k+60)}
+    else if(t==3)x.rect(rnd()*340,rnd()*400,30+rnd()*70,60+rnd()*200);
+    else{x.moveTo(rnd()*400,rnd()*500);x.lineTo(rnd()*400,rnd()*500);x.lineTo(rnd()*400,rnd()*500)}
+    x.fill()}
+  x.globalAlpha=1;return new THREE.CanvasTexture(c)}
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x0d0d0e);
+const cam=new THREE.PerspectiveCamera(70,innerWidth/innerHeight,.1,100);
+const ren=new THREE.WebGLRenderer({antialias:true});ren.setPixelRatio(Math.min(devicePixelRatio,2));ren.setSize(innerWidth,innerHeight);document.body.appendChild(ren.domElement);
+const mat=(c,r=1,m=0)=>new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:m});
+const plane=(m,w,h,x,y,z,ry=0,rx=0)=>{const o=new THREE.Mesh(new THREE.PlaneGeometry(w,h),m);o.position.set(x,y,z);o.rotation.set(rx,ry,0);scene.add(o);return o};
+const box=(m,w,h,d,x,y,z)=>{const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);scene.add(o);return o};
+const tint=[0x4a4d52,0x474b51,0x4d4a4e],white=mat(0x303236),plinth=mat(0x8d8a85,.8);
+function gradTex(rad){const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d'),g=rad?x.createRadialGradient(64,64,0,64,64,64):x.createLinearGradient(0,0,0,128);g.addColorStop(0,rad?'rgba(255,190,120,.75)':'rgba(255,170,90,.6)');g.addColorStop(1,'rgba(255,170,90,0)');x.fillStyle=g;x.fillRect(0,0,128,128);return new THREE.CanvasTexture(c)}
+const glow=m=>new THREE.MeshBasicMaterial({map:m,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2}),washM=glow(gradTex(0)),poolM=glow(gradTex(1));
+const marb=(()=>{const c=document.createElement('canvas');c.width=c.height=1024;const x=c.getContext('2d');x.fillStyle='#e6e3de';x.fillRect(0,0,1024,1024);let sd=3;const r=()=>(sd=(sd*16807)%2147483647)/2147483647;
+for(let k=0;k<40;k++){x.fillStyle='rgba('+(150+r()*60|0)+','+(150+r()*60|0)+','+(155+r()*60|0)+',.07)';x.beginPath();x.arc(r()*1024,r()*1024,60+r()*160,0,7);x.fill()}
+for(let k=0;k<26;k++){x.strokeStyle='rgba(90,95,105,'+(.12+r()*.25)+')';x.lineWidth=.6+r()*2.2;x.beginPath();let px=r()*1024,py=r()*1024;x.moveTo(px,py);for(let j=0;j<22;j++){px+=(r()-.3)*60;py+=(r()-.5)*60;x.lineTo(px,py)}x.stroke()}
+x.strokeStyle='rgba(60,60,64,.55)';x.lineWidth=3;x.strokeRect(0,0,1024,1024);x.beginPath();x.moveTo(512,0);x.lineTo(512,1024);x.moveTo(0,512);x.lineTo(1024,512);x.stroke();
+const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(3*N,2.5);t.anisotropy=4;return t})();
+plane(new THREE.MeshStandardMaterial({map:marb,roughness:.18,metalness:.05}),12*N,10,0,0,0,0,-Math.PI/2);plane(mat(0x2a2b2e),12*N,10,0,4,0,0,Math.PI/2);
+RC.forEach((cx,r)=>{const w=mat(tint[r%3]);plane(w,12,4,cx,2,-5);plane(w,12,4,cx,2,5,Math.PI);
+  const dim=new THREE.MeshBasicMaterial({color:0x8a5a2c});[-4.93,4.93].forEach(z=>box(dim,12,.03,.1,cx,3.94,z));[[-4.99,0],[4.99,Math.PI]].forEach(q=>plane(washM,12,1.8,cx,3.1,q[0],q[1]));
+  const l=new THREE.PointLight(0xffd9a8,.7,16);l.position.set(cx,3.6,0);scene.add(l)});
+plane(mat(tint[0]),10,4,-HL,2,0,Math.PI/2);plane(mat(tint[(N-1)%3]),10,4,HL,2,0,-Math.PI/2);
+const PX=RC.slice(0,-1).map(c=>c+6);
+PX.forEach(px=>[3.25,-3.25].forEach(z=>box(white,.3,4,3.5,px,2,z)));
+scene.add(new THREE.AmbientLight(0xb0b4c4,.55));
+const frameM=mat(0x14110f,.5,.3),br=mat(0xc9a45c,.35,.3),hit=[];
+function art(i,x,z,ry,sc=1){const w=L[i],g=new THREE.Group();g.position.set(x,sc>1?1.9:1.6,z);g.rotation.y=ry;g.translateZ(.03);scene.add(g);
+  const build=(tex,asp)=>{const mw=1.9*sc,mh=2.3*sc,wide=asp>mw/mh,fw=wide?mw:mh*asp,fh=wide?mw/asp:mh,bw=Math.max(.5,Math.min(1.2,fw*.55)),ty=fh/2+.3;
+    g.add(new THREE.Mesh(new THREE.BoxGeometry(fw+.2,fh+.2,.06),frameM));
+    const pl=new THREE.Mesh(new THREE.PlaneGeometry(3.3,3.2),poolM);pl.position.set(0,.3,-.026);g.add(pl);
+    const bar=new THREE.Mesh(new THREE.CylinderGeometry(.025,.025,bw,12),br),arm=new THREE.Mesh(new THREE.BoxGeometry(.03,.03,.27),br),plate=new THREE.Mesh(new THREE.BoxGeometry(.12,.1,.03),br),tube=new THREE.Mesh(new THREE.CylinderGeometry(.014,.014,bw*.9,8),new THREE.MeshBasicMaterial({color:0xfff2d0}));
+    bar.rotation.z=tube.rotation.z=Math.PI/2;bar.position.set(0,ty,.26);tube.position.set(0,ty-.026,.26);arm.position.set(0,ty,.105);plate.position.set(0,ty,-.015);g.add(bar,arm,plate,tube);
+    const a=new THREE.Mesh(new THREE.PlaneGeometry(fw,fh),new THREE.MeshBasicMaterial({map:tex,color:0xe6dccf}));a.position.z=.032;a.userData.i=i;g.add(a);hit.push(a)};
+  const ph=()=>{const t=paint(i);w.thumb=t.image.toDataURL('image/jpeg',.6);build(t,.8)};
+  if(w.img){const im=new Image();im.onload=()=>{const t=new THREE.Texture(im);t.needsUpdate=true;build(t,im.naturalWidth/im.naturalHeight)};im.onerror=ph;im.src=w.img}else ph()}
+const slots=[],spos=[];
+RC.forEach((cx,k)=>{const lx=cx-6+(k?.15:0),rx=cx+6-(k<N-1?.15:0);
+  [-3.5,0,3.5].forEach(o=>{slots.push([cx+o,-5,0]);slots.push([cx+o,5,Math.PI])});
+  [-3.3,3.3].forEach(z=>{if(k)slots.push([lx,z,Math.PI/2]);if(k<N-1)slots.push([rx,z,-Math.PI/2])});if(!k)slots.push([lx,0,Math.PI/2,1.3]);if(k==N-1)slots.push([rx,0,-Math.PI/2,1.3]);
+  spos.push([cx-2,2.2],[cx+2,-2.2])});
+arts.forEach((i,n)=>art(i,...slots[n]));
+const ped=[],spin=[],gold=mat(0xc9a96a,.35,.3),geos=[()=>new THREE.SphereGeometry(.4,32,24),()=>new THREE.TorusKnotGeometry(.28,.09,80,12),()=>new THREE.CylinderGeometry(.12,.3,.9,6),()=>new THREE.ConeGeometry(.3,.8,24),()=>new THREE.IcosahedronGeometry(.38),()=>new THREE.TorusGeometry(.3,.1,16,40)];
+sculs.forEach((i,n)=>{const p=spos[n],k=n%6,pd=box(plinth,.8,1.1,.8,p[0],.55,p[1]);pd.userData.i=i;
+  const o=new THREE.Mesh(geos[k](),k%2?mat(0x7a9cc6,.4,.3):gold);o.position.set(p[0],1.1+(k==2?.45:.42),p[1]);o.userData.i=i;scene.add(o);
+  hit.push(pd,o);spin.push(o);ped.push(p);
+  if(N<=4){const sp=new THREE.SpotLight(0xffc98a,3.5,9,.38,.7,1.4);sp.position.set(p[0]+.5,3.9,p[1]+(p[1]>0?-.6:.6));sp.target=o;scene.add(sp,sp.target)}});
+let yaw=-Math.PI/2,pitch=0,push=0,dir=1;cam.position.set(RC[0]-2,1.6,0);
+const keys={},tip=document.getElementById('tip'),panel=document.getElementById('panel'),cv=ren.domElement,cross=document.getElementById('cross');
+addEventListener('keydown',e=>{if(!isOv())keys[e.code]=1});addEventListener('keyup',e=>keys[e.code]=0);
+const btn={};['fw','bw'].forEach(id=>{const b=document.getElementById(id);b.onpointerdown=e=>{e.stopPropagation();btn[id]=1};['pointerup','pointerleave','pointercancel'].forEach(ev=>b.addEventListener(ev,()=>btn[id]=0))});
+document.getElementById('flip').onclick=()=>{dir*=-1};
+addEventListener('wheel',e=>{if(isOv())return;e.preventDefault();push+=-e.deltaY*(e.ctrlKey?.05:.012)*dir},{passive:false});
+const ray=new THREE.Raycaster(),m2=new THREE.Vector2(),locked=()=>document.pointerLockElement===cv;
+function pick(x,y){m2.set(x/innerWidth*2-1,-(y/innerHeight)*2+1);ray.setFromCamera(m2,cam);const h=ray.intersectObjects(hit)[0];return h&&h.distance<8?h.object.userData.i:-1}
+const fmt=n=>n.toLocaleString('da-DK')+' kr.';let hov=-2;
+function setTip(i,x,y){if(i<0){tip.style.display='none';hov=-1;return}const w=works[i];
+  if(hov!==i)tip.innerHTML=`<b>${w[0]}</b><br>Kunstner: ${w[1]}<br>Årgang: ${w[2]}<br>Pris: ${fmt(w[3])}`;hov=i;
+  tip.style.display='block';tip.style.left=Math.min(x+16,innerWidth-200)+'px';tip.style.top=Math.min(y+16,innerHeight-100)+'px'}
+let drag=null;
+cv.addEventListener('pointerdown',e=>{if(locked())return;drag={x:e.clientX,y:e.clientY,moved:0};cv.setPointerCapture(e.pointerId);setTip(-1)});
+cv.addEventListener('pointermove',e=>{
+  if(locked()){yaw+=e.movementX*.0022;pitch=Math.max(-1.2,Math.min(1.2,pitch+e.movementY*.0022));return}
+  if(drag){const dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag.moved+=Math.abs(dx)+Math.abs(dy);yaw+=dx*.005;pitch=Math.max(-1,Math.min(1,pitch+dy*.005));drag.x=e.clientX;drag.y=e.clientY;return}
+  if(e.pointerType==='mouse'){const i=pick(e.clientX,e.clientY);cv.style.cursor=i<0?'default':'pointer';setTip(i,e.clientX,e.clientY)}});
+cv.addEventListener('pointerup',e=>{
+  if(locked()){const i=pick(innerWidth/2,innerHeight/2);if(i>=0)show(i);return}
+  const tap=drag&&drag.moved<8;drag=null;if(!tap)return;
+  const i=pick(e.clientX,e.clientY);if(i>=0)show(i);else if(e.pointerType==='mouse')cv.requestPointerLock()});
+document.addEventListener('pointerlockchange',()=>{cross.style.display=locked()?'block':'none';if(!locked())setTip(-1)});
+function show(i){selI=i;if(locked())document.exitPointerLock();setTip(-1);const w=works[i];pt.textContent=w[0];pa.textContent='Kunstner: '+w[1];py.textContent='Årgang: '+w[2];pp.textContent='Pris: '+fmt(w[3]);panel.style.display='block'}
+document.getElementById('cl').onclick=()=>panel.style.display='none';
+document.getElementById('buy').onclick=()=>{const dup=cartItems.includes(selI);if(!dup)cartItems.push(selI);updCart();panel.style.display='none';
+  const t=document.getElementById('toast');t.textContent=dup?'Værket ligger allerede i kurven':'Lagt i kurven – åbn Kurv øverst for at betale';t.style.display='block';setTimeout(()=>t.style.display='none',2200)};
+let selI=-1;const cartItems=[],$=id=>document.getElementById(id),ov=$('ov'),isOv=()=>ov.classList.contains('on');
+const total=()=>cartItems.reduce((s,i)=>s+works[i][3],0);
+const updCart=()=>{$('cart').textContent='Kurv: '+cartItems.length};
+function openOv(v){if(locked())document.exitPointerLock();setTip(-1);panel.style.display='none';ov.classList.add('on');
+  ['cartV','coV','okV'].forEach(id=>$(id).style.display=id===v+'V'?'block':'none');
+  if(v==='cart')renderCart();if(v==='co')renderSum();ov.scrollTop=0}
+const closeOv=()=>ov.classList.remove('on');
+const row=(i,k)=>{const w=works[i];return '<div class="it">'+(L[i].thumb?'<img alt="" src="'+L[i].thumb+'">':'<div class="ph">◆</div>')+'<div class="in"><b>'+w[0]+'</b><span>'+w[1]+', '+w[2]+'</span></div><div class="pr">'+fmt(w[3])+'</div>'+(k>=0?'<button type="button" class="rm" data-k="'+k+'">✕</button>':'')+'</div>'};
+function renderCart(){const el=$('cartList'),e=!cartItems.length;
+  el.innerHTML=e?'<p class="mut">Din kurv er tom. Gå tilbage til galleriet og find et værk, du kan lide.</p>':cartItems.map((i,k)=>row(i,k)).join('');
+  $('toCo').disabled=e;$('cartTot').textContent=fmt(total());
+  el.querySelectorAll('.rm').forEach(b=>b.onclick=()=>{cartItems.splice(+b.dataset.k,1);updCart();renderCart()})}
+function renderSum(){$('sumList').innerHTML=cartItems.map(i=>row(i,-1)).join('');$('sumTot').textContent=fmt(total());setM(method)}
+let method='card';const MN={card:'',mp:'MobilePay',pp:'PayPal',ap:'Apple Pay'},MT={mp:'Du sendes videre til MobilePay for at godkende betalingen i din app.',pp:'Du sendes videre til PayPal for at logge ind og godkende betalingen.',ap:'Godkend betalingen med Face ID, Touch ID eller din kode.'};
+function setM(m){method=m;document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('on',t.dataset.m===m));
+  $('mCard').style.display=m==='card'?'block':'none';$('mOther').style.display=m==='card'?'none':'block';$('mOther').textContent=MT[m]||'';
+  document.querySelectorAll('.cd').forEach(i=>i.required=m==='card');
+  $('payBtn').textContent='Betal '+fmt(total())+(m==='card'?'':' med '+MN[m])}
+document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>setM(t.dataset.m));
+const dg=(el,n,f)=>el.oninput=()=>{el.value=f(el.value.replace(/\D/g,'').slice(0,n))};
+dg($('cn'),16,v=>v.replace(/(.{4})(?=.)/g,'$1 '));dg($('ce'),4,v=>v.length>2?v.slice(0,2)+'/'+v.slice(2):v);dg($('cc'),4,v=>v);
+$('ovClose').onclick=closeOv;$('okBack').onclick=closeOv;$('toCo').onclick=()=>openOv('co');$('cart').onclick=()=>openOv('cart');
+$('coForm').onsubmit=e=>{e.preventDefault();const b=$('payBtn'),mail=$('em').value;b.disabled=true;b.textContent='Behandler …';
+  setTimeout(()=>{const n='GAL-'+(100000+Math.random()*899999|0);$('okTxt').textContent='Ordrenummer '+n+'. En bekræftelse er på vej til '+mail+'. (Prototype – ingen betaling er gennemført.)';
+    cartItems.length=0;updCart();b.disabled=false;$('coForm').reset();openOv('ok')},1300)};
+
+addEventListener('resize',()=>{cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();ren.setSize(innerWidth,innerHeight)});
+const cl=(v,a,b)=>Math.max(a,Math.min(b,v));let last=performance.now(),fr=0;
+(function loop(now){requestAnimationFrame(loop);const dt=Math.min((now-last)/1000,.05);last=now;
+  const f=(keys.KeyW||keys.ArrowUp||btn.fw?1:0)-(keys.KeyS||keys.ArrowDown||btn.bw?1:0),s=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0);
+  const step=push*Math.min(1,dt*10);push-=step;const fwd=f*3*dt+step,sd=s*3*dt,ox=cam.position.x;
+  let x=ox+(-Math.sin(yaw)*fwd+Math.cos(yaw)*sd),z=cam.position.z+(-Math.cos(yaw)*fwd-Math.sin(yaw)*sd);
+  x=cl(x,-HL+.4,HL-.4);z=cl(z,-4.4,4.4);
+  PX.forEach(px=>{if(Math.abs(x-px)<.4&&Math.abs(z)>1.2)x=px+(ox<px?-.4:.4)});
+  ped.forEach(p=>{const dx=x-p[0],dz=z-p[1],d=Math.hypot(dx,dz)||.01;if(d<.8){x=p[0]+dx/d*.8;z=p[1]+dz/d*.8}});
+  cam.position.x=x;cam.position.z=z;cam.rotation.set(pitch,yaw,0,'YXZ');
+  spin.forEach(o=>o.rotation.y+=dt*.5);
+  if(locked()&&++fr%4==0)setTip(pick(innerWidth/2,innerHeight/2),innerWidth/2,innerHeight/2);
+  ren.render(scene,cam)})(last);
+</script></body></html>
